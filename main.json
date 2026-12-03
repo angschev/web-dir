@@ -1,0 +1,11 @@
+{
+    "parent": "./sw/",
+    "sites": [
+        {
+            "title": "Algebra Problems",
+            "folder": "ap",
+            "description": "solve algebra problems",
+            "type": 0
+        }
+    ]
+}

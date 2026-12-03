@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Algebra Problems</title>
+</head>
+<body>
+    <h1 id="eq"></h1>
+    <div id="answerbox">
+
+    </div>
+    <button id="check" onclick="baz()">Check</button>
+    <h1 id="stuff"></h1>
+    <a href="help.html" target="_blank">Questions</a>
+    <script>
+        const m = Math;
+
+        function randomInt(min, max) {
+            return m.floor(m.random() * (max - min + 1)) + min;
+        }
+
+        function createTerm() {
+            let type = randomInt(5, 6);
+
+            if (type === 5)
+                return [5, randomInt(0, 20)];
+
+            return [6, randomInt(0, 51)];
+        }
+
+        function createExpression(depth = 0) {
+            if (depth >= 3 || m.random() < 0.35)
+                return createTerm();
+
+            let op = randomInt(1, 4);
+
+            return [
+                op,
+                createExpression(depth + 1),
+                createExpression(depth + 1)
+            ];
+        }
+
+        function createEquation() {
+            return [
+                0,
+                createExpression(),
+                createExpression()
+            ];
+        }
+
+        function expressionToString(tree) {
+            switch (tree[0]) {
+                case 0:
+                    return expressionToString(tree[1]) + " = " +
+                        expressionToString(tree[2]);
+
+                case 1:
+                    return expressionToString(tree[1]) + " + " +
+                        expressionToString(tree[2]);
+
+                case 2:
+                    return expressionToString(tree[1]) + " - " +
+                        expressionToString(tree[2]);
+
+                case 3:
+                    return expressionToString(tree[1]) + " * " +
+                        expressionToString(tree[2]);
+
+                case 4:
+                    return expressionToString(tree[1]) + " / " +
+                        expressionToString(tree[2]);
+
+                case 5:
+                    return String(tree[1]);
+
+                case 6:
+                    return String.fromCharCode(
+                        tree[1] < 26
+                            ? 97 + tree[1]
+                            : 65 + tree[1] - 26
+                    );
+            }
+        }
+
+        let state = 0; // 0 = answer is empty, 
+                       // 1 = answer is wrong, 
+                       // 2 = correct
+
+        const d = document;
+        
+        const VARIABLE_COUNT = 52;
+
+        function traverse(node, callback) {
+            if (!Array.isArray(node)) return node;
+
+            if (node[0] === 5 || node[0] === 6)
+                return callback(node);
+
+            return [
+                node[0],
+                traverse(node[1], callback),
+                traverse(node[2], callback)
+            ];
+        }
+
+        function numOfVars(tree) {
+            const variables = new Set();
+
+            traverse(tree, node => {
+                if (node[0] === 6)
+                    variables.add(node[1]);
+
+                return node;
+            });
+
+            return variables.size;
+        }
+
+        function solved(equation, values) {
+            const variables = [...new Set(getVariables(equation))];
+
+            equation = traverse(equation, node => {
+                if (node[0] === 6) {
+                    const index = variables.indexOf(node[1]);
+                    return index === -1 || values[index] === undefined
+                        ? node
+                        : [5, values[index]];
+                }
+
+                return node;
+            });
+
+            function evaluate(node) {
+                if (node == undefined) return;
+
+                if (node[0] === 5) return node[1];
+                if (node[0] === 6) return new Error("stray variable");
+
+                const a = evaluate(node[1]);
+                const b = evaluate(node[2]);
+
+                if (a instanceof Error) return a;
+                if (b instanceof Error) return b;
+
+                switch (node[0]) {
+                    case 1: return a + b;
+                    case 2: return a - b;
+                    case 3: return a * b;
+                    case 4:
+                        return b !== 0 ? a / b : new Error("division by 0");
+                }
+            }
+
+            const left = evaluate(equation[1]);
+            const right = evaluate(equation[2]);
+
+            if (left instanceof Error || right instanceof Error)
+                return false;
+
+            return left === right;
+        }
+
+        function isTrivial(node) {
+            if (!Array.isArray(node)) return false;
+
+            if (node[0] === 5 || node[0] === 6)
+                return false;
+
+            const a = node[1];
+            const b = node[2];
+
+            if (isTrivial(a) || isTrivial(b))
+                return true;
+
+            const isConst = n => n?.[0] === 5;
+            const val = n => n[1];
+
+            if (node[0] === 1 || node[0] === 2) {
+                if (isConst(b) && val(b) === 0)
+                    return true;
+
+                if (node[0] === 1 && isConst(a) && val(a) === 0)
+                    return true;
+            }
+
+            if (node[0] === 3 || node[0] === 4) {
+                if (isConst(b) && val(b) === 1)
+                    return true;
+
+                if (node[0] === 3 && isConst(b) && val(b) === 0)
+                    return true;
+
+                if (node[0] === 3 && isConst(a) && val(a) === 1)
+                    return true;
+            }
+
+            return false;
+        }
+
+        function isIdentical(a, b) {
+            return JSON.stringify(a) === JSON.stringify(b);
+        }
+
+        function createValidEquation() {
+            let E;
+
+            do {
+                E = createEquation();
+            } while (
+                isIdentical(E[1], E[2]) ||
+                isTrivial(E[1]) ||
+                isTrivial(E[2])
+            );
+
+            return E;
+        }
+
+        function getVariables(node) {
+            const variables = [];
+
+            traverse(node, n => {
+                if (n[0] === 6)
+                    variables.push(n[1]);
+
+                return n;
+            });
+
+            return variables;
+        }
+            
+        let E;
+
+        function foo() {
+            let e = d.getElementById('eq');
+            let ab = d.getElementById('answerbox');
+            let c = d.getElementById('check');
+            let s = d.getElementById('stuff');
+
+            if (e === null || ab === null || c === null || s === null) {
+                console.error("cant find elements!");
+                location.reload();
+                return;
+            }
+
+            c.textContent = "Check";
+
+            switch (state) {
+                case 0:
+                    s.textContent = "Empty!";
+                    break;
+                case 1:
+                    s.textContent = "Invalid!";
+                    break;
+                case 2: {
+                    E = createValidEquation();
+                    s.textContent = "";
+                    ab.replaceChildren();
+
+                    const variables = [...new Set(getVariables(E))];
+
+                    for (const variable of variables) {
+                        const label = d.createElement("label");
+                        const input = d.createElement("input");
+
+                        input.type = "number";
+                        input.dataset.variable = variable;
+ 
+                        label.textContent = `${String.fromCharCode(
+                            variable < 26 ? 97 + variable : 65 + variable - 26
+                        )}: `;  
+
+                        label.appendChild(input);
+                        ab.appendChild(label);
+                    }
+                    e.textContent = expressionToString(E);
+
+                    break;
+                }
+            }
+
+            state = 0;
+        }
+        state = 2;
+        foo();
+        function baz() {
+            let ab = d.getElementById('answerbox');
+            let s = d.getElementById('stuff');
+            let c = d.getElementById('check');
+            let x = [];
+            let i = 0;
+            for (const c of ab.children) {
+                x[i] = c.children[0].valueAsNumber; // input
+                if(Number.isNaN(x[i++])) {
+                    console.log("wtf lol");
+                    state = 0;
+                    foo();
+                    return;
+                }
+                console.log("k")
+            }
+            if (state == 2) {
+                foo();
+            } else {
+                let S = solved(E,x);
+                state = S?2:1;
+                if (S) { 
+                    s.textContent = "Correct!"; 
+                    c.textContent = "Again!";
+                } else { foo() }
+            }
+        }
+    </script>
+</body>
+</html>
